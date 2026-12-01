@@ -1,6 +1,6 @@
 {
 	"name": "ArticleContentArea",
-	"version": "0.2.1",
+	"version": "0.3.0",
 	"author": "Dror S. [FFS] ([https://www.kolzchut.org.il Kol-Zchut])",
 	"url": "https://github.com/kolzchut/mediawiki-extensions-ArticleContentArea",
 	"descriptionmsg": "articlecontentarea-desc",
@@ -40,11 +40,11 @@
 	"config": {
 		"ArticleContentAreaCategoryName": {
 			"value": null,
-			"description": "The name of a category whose members are the valid content areas"
+			"description": "The name of a category whose members are the valid content areas. While it is null, or the category has no members, no content area is valid, and {{#articlecontentarea:}} stores 'unknown'."
 		},
 		"ArticleContentAreaSourceWiki": {
 			"value": null,
-			"description": "Wiki ID (database name) of the wiki that has the $wgArticleContentAreaCategoryName category, for a wiki farm that stores one wiki's content-area names on every wiki. null means this wiki. maintenance/fixContentAreas.php reads the list of valid content areas from there. A read that fails is logged to the ArticleContentArea channel and the error is thrown, not taken for an empty list."
+			"description": "Wiki ID (database name) of the wiki that has the $wgArticleContentAreaCategoryName category, for a wiki farm that stores one wiki's content-area names on every wiki. null means this wiki. A read of the list that fails is logged to the ArticleContentArea channel and is not taken for an empty list: {{#articlecontentarea:}} keeps the value the page has stored, and the parse is not cached."
 		}
 	},
 	"manifest_version": 2
