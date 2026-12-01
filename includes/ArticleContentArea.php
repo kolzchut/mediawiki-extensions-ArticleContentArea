@@ -116,6 +116,23 @@ class ArticleContentArea {
 	}
 
 	/**
+	 * A content area as written, without the invisible characters around it.
+	 *
+	 * Strips leading and trailing whitespace (including no-break spaces) and
+	 * format characters (Unicode category Cf: the directional marks and
+	 * embeddings, zero-width characters and the byte-order mark), which are
+	 * easy to carry in by copying a name from right-to-left text but are not
+	 * part of any content area's name.
+	 *
+	 * @param string $contentArea
+	 *
+	 * @return string
+	 */
+	public static function normalizeContentArea( string $contentArea ): string {
+		return preg_replace( '/^[\p{Cf}\p{Z}\s]+|[\p{Cf}\p{Z}\s]+$/u', '', $contentArea ) ?? trim( $contentArea );
+	}
+
+	/**
 	 * @param string|array $contentArea
 	 *
 	 * @return bool
