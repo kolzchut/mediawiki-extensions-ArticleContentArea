@@ -38,6 +38,29 @@ a parser hook named "articlecontentarea". The extension inserts said content are
 Whitespace and invisible format characters (such as a right-to-left mark copied in with the name)
 around the value are stripped before it is validated and stored.
 
+## Invalid values
+A value that is not a valid content area is still saved, and stored as `unknown`, but editors are
+told:
+- the page is added to the tracking category "Pages with an invalid content area"
+  (`articlecontentarea-invalid-category`, listed on Special:TrackingCategories). A page whose value
+  became invalid later, such as after a content area was renamed on the list, is added at its next
+  parse or links update (`refreshLinks.php`). Make the category page `__HIDDENCAT__`, or readers see
+  it in the page's category links;
+- a preview shows a warning that names the value and links to the category that lists the valid
+  content areas, on `$wgArticleContentAreaSourceWiki` where that is another wiki. That link comes
+  from the farm configuration, or else from an interwiki prefix whose wiki ID is the source wiki, or
+  else from one named after the source wiki's language in `$wgConf`; without one, the warning names
+  no list;
+- the page shows the same text inline, in a `<span class="error ext-articlecontentarea-error">`
+  that only logged-in users with the `edit` right see. The style module
+  `ext.articleContentArea.error` hides it for everyone, and `ext.articleContentArea.error.editor`,
+  added for each such viewer, shows it again. Its `noprint` and `navigation-not-searchable` classes
+  keep it out of TextExtracts extracts, the content served by ChatbotRagContent, and the text that
+  CirrusSearch indexes and shows in search results.
+
+An empty value is not reported: the page gives no content area. Nothing is reported while the list
+cannot be read.
+
 ## Maintenance: fixing the content areas written in pages
 `maintenance/fixContentAreas.php` rewrites the content areas written in the pages of one wiki so
 that they are valid. It strips the invisible characters around each value and renames values by
@@ -75,6 +98,8 @@ instead: `php maintenance/run.php ./extensions/<group>/ArticleContentArea/mainte
 - Whitespace and invisible format characters around a value are stripped before it is validated.
 - A list that cannot be read never fails a page view, and never stores `unknown`: the page keeps
   the content area it has stored, and the parse is not cached.
+- An invalid value is reported to editors: a tracking category, a preview warning, and an inline
+  error that readers do not see.
 
 ### 0.2.1
 - `maintenance/fixContentAreas.php`: rewrite the content areas written in pages so that they are

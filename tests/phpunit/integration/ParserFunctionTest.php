@@ -2,9 +2,14 @@
 
 namespace MediaWiki\Extension\ArticleContentArea\Tests\Integration;
 
+use MediaWiki\Context\RequestContext;
 use MediaWiki\Deferred\DeferredUpdates;
 use MediaWiki\Extension\ArticleContentArea\ArticleContentArea;
+use MediaWiki\Extension\ArticleContentArea\Hooks;
 use MediaWiki\Extension\ArticleContentArea\ValidContentAreaLookup;
+use MediaWiki\Output\OutputPage;
+use MediaWiki\Parser\ParserOutput;
+use MediaWiki\Tests\Unit\Permissions\MockAuthorityTrait;
 use MediaWiki\Title\Title;
 use MediaWiki\WikiMap\WikiMap;
 use MediaWikiIntegrationTestCase;
@@ -20,10 +25,12 @@ use Wikimedia\Rdbms\SelectQueryBuilder;
  * @covers \MediaWiki\Extension\ArticleContentArea\Hooks
  * @covers \MediaWiki\Extension\ArticleContentArea\ArticleContentArea
  * @covers \MediaWiki\Extension\ArticleContentArea\ValidContentAreaLookup
+ * @covers \MediaWiki\Extension\ArticleContentArea\ValidContentAreaListLink
  * @group ArticleContentArea
  * @group Database
  */
 class ParserFunctionTest extends MediaWikiIntegrationTestCase {
+	use MockAuthorityTrait;
 
 	private const CATEGORY = 'ArticleContentAreaTest areas';
 
@@ -31,15 +38,22 @@ class ParserFunctionTest extends MediaWikiIntegrationTestCase {
 
 	/**
 	 * @param string $value
-	 * @return mixed The page property the parser function set
+	 * @return ParserOutput
 	 */
-	private function storedContentArea( string $value ) {
-		$output = $this->getServiceContainer()->getParserFactory()->getInstance()->parse(
+	private function parseContentArea( string $value ): ParserOutput {
+		return $this->getServiceContainer()->getParserFactory()->getInstance()->parse(
 			"{{#articlecontentarea:$value}}",
 			Title::makeTitle( NS_MAIN, 'ArticleContentAreaTest page' ),
 			ParserOptions::newFromAnon()
 		);
-		return $output->getPageProperty( ArticleContentArea::$DATA_VAR );
+	}
+
+	/**
+	 * @param string $value
+	 * @return mixed The page property the parser function set
+	 */
+	private function storedContentArea( string $value ) {
+		return $this->parseContentArea( $value )->getPageProperty( ArticleContentArea::$DATA_VAR );
 	}
 
 	private function addToCategory( string $page, string $category ): void {
@@ -259,5 +273,195 @@ class ParserFunctionTest extends MediaWikiIntegrationTestCase {
 			->caller( __METHOD__ )
 			->fetchField() );
 		$this->assertSame( 'ArticleContentAreaTest housing', $this->storedProperty( $title ) );
+	}
+
+	/**
+	 * The tracking category, as the parser output names it
+	 *
+	 * @return string
+	 */
+	private function trackingCategory(): string {
+		return str_replace( ' ', '_', wfMessage( Hooks::INVALID_CATEGORY )->inContentLanguage()->text() );
+	}
+
+	/**
+	 * @param ParserOutput $output
+	 * @param bool $expected Whether the editor is told about an invalid value
+	 */
+	private function assertReported( ParserOutput $output, bool $expected ): void {
+		$this->assertSame(
+			$expected,
+			in_array( $this->trackingCategory(), $output->getCategoryNames(), true ),
+			'tracking category'
+		);
+		$this->assertSame( $expected, $output->getWarnings() !== [], 'preview warning' );
+		$this->assertSame(
+			$expected,
+			in_array( Hooks::ERROR_STYLES, $output->getModuleStyles(), true ),
+			'style module that hides the error'
+		);
+		$this->assertSame(
+			$expected,
+			str_contains( $output->getRawText(), 'ext-articlecontentarea-error' ),
+			'inline error'
+		);
+	}
+
+	public function testAnInvalidValueIsTrackedWarnedAndShownInAHiddenError(): void {
+		$this->addToCategory( 'ArticleContentAreaTest housing', self::CATEGORY );
+		$this->setUpWiki( self::CATEGORY );
+
+		$output = $this->parseContentArea( "[[Not a link]] '''" . self::INVALID . "'''" );
+
+		$this->assertSame( 'unknown', $output->getPageProperty( ArticleContentArea::$DATA_VAR ) );
+		$this->assertReported( $output, true );
+
+		// The warning names the value, as text, and links to the list
+		$listUrl = Title::makeTitle( NS_CATEGORY, self::CATEGORY )->getFullURL();
+		$warning = $output->getWarnings()[0];
+		$this->assertStringContainsString( self::INVALID, $warning );
+		$this->assertStringContainsString( "[$listUrl ", $warning );
+		$this->assertStringNotContainsString( '[[Not a link]]', $warning );
+
+		// The error is a span that the consumers of page text leave out
+		$html = $output->getRawText();
+		$this->assertStringContainsString(
+			'<span class="error ext-articlecontentarea-error noprint navigation-not-searchable">',
+			$html
+		);
+		$this->assertStringContainsString( self::INVALID, $html );
+		$this->assertStringContainsString( 'href="' . htmlspecialchars( $listUrl ) . '"', $html );
+		$this->assertStringNotContainsString( '<b>', $html );
+		$this->assertStringNotContainsString( 'Not_a_link', $html );
+	}
+
+	/**
+	 * With no list there is nothing to link to, and nothing is valid
+	 */
+	public function testAValueWithNoListIsReportedWithoutALink(): void {
+		$this->setUpWiki( null );
+
+		$output = $this->parseContentArea( self::INVALID );
+
+		$this->assertReported( $output, true );
+		$this->assertStringNotContainsString( 'href=', $output->getRawText() );
+	}
+
+	public function testAValidValueIsNotReported(): void {
+		$this->addToCategory( 'ArticleContentAreaTest housing', self::CATEGORY );
+		$this->setUpWiki( self::CATEGORY );
+
+		$output = $this->parseContentArea( 'ArticleContentAreaTest housing' );
+
+		$this->assertSame(
+			'ArticleContentAreaTest housing',
+			$output->getPageProperty( ArticleContentArea::$DATA_VAR )
+		);
+		$this->assertReported( $output, false );
+		$this->assertSame( '', trim( strip_tags( $output->getRawText() ) ) );
+	}
+
+	/**
+	 * A page that gives no content area is not giving an invalid one
+	 */
+	public function testAnEmptyValueIsNotReported(): void {
+		$this->addToCategory( 'ArticleContentAreaTest housing', self::CATEGORY );
+		$this->setUpWiki( self::CATEGORY );
+
+		$output = $this->parseContentArea( " \u{200F}" );
+
+		$this->assertSame( 'unknown', $output->getPageProperty( ArticleContentArea::$DATA_VAR ) );
+		$this->assertReported( $output, false );
+	}
+
+	/**
+	 * A list that cannot be read does not make every value invalid
+	 */
+	public function testAValueIsNotReportedWhileTheListCannotBeRead(): void {
+		$title = $this->pageWithAStoredContentArea();
+		$this->breakTheList();
+
+		$output = $this->getServiceContainer()->getParserFactory()->getInstance()->parse(
+			'{{#articlecontentarea:' . self::INVALID . '}}',
+			$title,
+			ParserOptions::newFromAnon()
+		);
+
+		$this->assertReported( $output, false );
+	}
+
+	/**
+	 * A page whose stored value is no longer on the list is tracked at its
+	 * next links update
+	 */
+	public function testALinksUpdateTracksAValueThatIsNoLongerListed(): void {
+		$title = $this->pageWithAStoredContentArea();
+		$this->getDb()->newDeleteQueryBuilder()
+			->deleteFrom( 'categorylinks' )
+			->where( [ 'cl_to' => str_replace( ' ', '_', self::CATEGORY ) ] )
+			->caller( __METHOD__ )
+			->execute();
+		// The list is remembered for the request; this is a later one
+		$this->resetServices();
+		$this->setUpWiki( self::CATEGORY );
+
+		$this->getServiceContainer()->getWikiPageFactory()->newFromTitle( $title )
+			->doSecondaryDataUpdates( [ 'recursive' => false ] );
+		DeferredUpdates::doUpdates();
+
+		$this->assertSame( 'unknown', $this->storedProperty( $title ) );
+		$this->assertSame( 1, (int)$this->getDb()->newSelectQueryBuilder()
+			->select( 'COUNT(*)' )
+			->from( 'categorylinks' )
+			->where( [ 'cl_from' => $title->getArticleID(), 'cl_to' => $this->trackingCategory() ] )
+			->caller( __METHOD__ )
+			->fetchField() );
+	}
+
+	public static function provideViewers(): array {
+		return [
+			'reader' => [ 'anon', [ 'read' ], false ],
+			'anonymous user who may edit' => [ 'anon', [ 'read', 'edit' ], false ],
+			'logged-in user who may not edit' => [ 'registered', [ 'read' ], false ],
+			'editor' => [ 'registered', [ 'read', 'edit' ], true ],
+		];
+	}
+
+	/**
+	 * @dataProvider provideViewers
+	 */
+	public function testOnlyEditorsAreShownTheError( string $kind, array $rights, bool $shown ): void {
+		$this->setUpWiki( null );
+		$output = $this->parseContentArea( self::INVALID );
+
+		$this->assertSame( $shown, $this->editorStylesAdded( $output, $kind, $rights ) );
+	}
+
+	public function testAPageWithNoErrorAddsNoStyles(): void {
+		$this->addToCategory( 'ArticleContentAreaTest housing', self::CATEGORY );
+		$this->setUpWiki( self::CATEGORY );
+		$output = $this->parseContentArea( 'ArticleContentAreaTest housing' );
+
+		$this->assertFalse( $this->editorStylesAdded( $output, 'registered', [ 'read', 'edit' ] ) );
+	}
+
+	/**
+	 * @param ParserOutput $parserOutput
+	 * @param string $kind 'anon' or 'registered'
+	 * @param string[] $rights
+	 * @return bool Whether a view of the output, by that viewer, shows the error
+	 */
+	private function editorStylesAdded( ParserOutput $parserOutput, string $kind, array $rights ): bool {
+		$authority = $kind === 'anon'
+			? $this->mockAnonAuthorityWithPermissions( $rights )
+			: $this->mockRegisteredAuthorityWithPermissions( $rights );
+		$context = new RequestContext();
+		$context->setTitle( Title::makeTitle( NS_MAIN, 'ArticleContentAreaTest page' ) );
+		$context->setAuthority( $authority );
+		$out = new OutputPage( $context );
+
+		$out->addParserOutputMetadata( $parserOutput );
+
+		return in_array( Hooks::EDITOR_ERROR_STYLES, $out->getModuleStyles(), true );
 	}
 }

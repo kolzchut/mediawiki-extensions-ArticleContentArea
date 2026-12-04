@@ -1,0 +1,9 @@
+/*
+ * The error shown where {{#articlecontentarea:}} gets a value that is not a
+ * valid content area. It is in the cached page HTML that every reader gets,
+ * so it is hidden here; ext.articleContentArea.error.editor shows it to
+ * editors.
+ */
+.ext-articlecontentarea-error {
+	display: none;
+}

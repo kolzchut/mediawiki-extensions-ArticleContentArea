@@ -1,0 +1,8 @@
+/*
+ * Added only for editors (Hooks::onOutputPageParserOutput). The selector is
+ * more specific than the one that hides the error, so it wins whatever order
+ * the two style modules load in.
+ */
+body .ext-articlecontentarea-error {
+	display: inline;
+}

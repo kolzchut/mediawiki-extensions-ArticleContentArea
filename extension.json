@@ -36,6 +36,21 @@
 			"class": "MediaWiki\\Extension\\ArticleContentArea\\Hooks"
 		}
 	},
+	"TrackingCategories": [
+		"articlecontentarea-invalid-category"
+	],
+	"ResourceFileModulePaths": {
+		"localBasePath": "modules",
+		"remoteExtPath": "WikiRights/ArticleContentArea/modules"
+	},
+	"ResourceModules": {
+		"ext.articleContentArea.error": {
+			"styles": "ext.articleContentArea.error.css"
+		},
+		"ext.articleContentArea.error.editor": {
+			"styles": "ext.articleContentArea.error.editor.css"
+		}
+	},
 
 	"config": {
 		"ArticleContentAreaCategoryName": {

@@ -2,6 +2,7 @@
 namespace MediaWiki\Extension\ArticleContentArea;
 
 use InvalidArgumentException;
+use MediaWiki\Html\Html;
 use MediaWiki\Logger\LoggerFactory;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Title\Title;
@@ -13,6 +14,15 @@ class Hooks implements
 	\MediaWiki\Hook\ParserFirstCallInitHook,
 	\MediaWiki\Hook\OutputPageParserOutputHook
 {
+
+	/** Hides the error shown where a page gives an invalid content area */
+	public const ERROR_STYLES = 'ext.articleContentArea.error';
+
+	/** Shows that error again, to editors */
+	public const EDITOR_ERROR_STYLES = 'ext.articleContentArea.error.editor';
+
+	/** The tracking category of pages that give an invalid content area */
+	public const INVALID_CATEGORY = 'articlecontentarea-invalid-category';
 
 	/**
 	 * Set our function hook
@@ -32,6 +42,15 @@ class Hooks implements
 		$outputPage->setProperty(
 			ArticleContentArea::$DATA_VAR, $parserOutput->getPageProperty( ArticleContentArea::$DATA_VAR )
 		);
+
+		// The parser output is the same for every viewer, and hides the error;
+		// who sees it is decided here, for each request
+		if ( in_array( self::ERROR_STYLES, $parserOutput->getModuleStyles(), true ) ) {
+			$authority = $outputPage->getAuthority();
+			if ( $authority->isRegistered() && $authority->isAllowed( 'edit' ) ) {
+				$outputPage->addModuleStyles( [ self::EDITOR_ERROR_STYLES ] );
+			}
+		}
 	}
 
 	/**
@@ -41,9 +60,10 @@ class Hooks implements
 	 *  wikitext into HTML, or parser methods.
 	 * @param string $articleContentArea : the article type to set
 	 *
-	 * @return string HTML to insert in the page.
+	 * @return string|array HTML to insert in the page: nothing, or, for a
+	 *  value that is not a valid content area, an error that only editors see
 	 */
-	public static function setArticleContentArea( Parser &$parser, string $articleContentArea ): string {
+	public static function setArticleContentArea( Parser &$parser, string $articleContentArea ) {
 		$articleContentArea = ArticleContentArea::normalizeContentArea( $articleContentArea );
 		try {
 			$isValid = ArticleContentArea::isValidContentArea( $articleContentArea );
@@ -56,7 +76,57 @@ class Hooks implements
 			ArticleContentArea::$DATA_VAR, $isValid ? $articleContentArea : 'unknown'
 		);
 
-		return '';
+		// An empty value is no content area rather than an invalid one: the
+		// page gives none, and templates have their own category for that
+		if ( $isValid || $articleContentArea === '' ) {
+			return '';
+		}
+		return self::reportInvalidContentArea( $parser, $articleContentArea );
+	}
+
+	/**
+	 * Tell editors that the page gives a content area that is not valid.
+	 *
+	 * The page is added to a tracking category, so a page whose value became
+	 * invalid later (a content area renamed or removed on the list) is listed
+	 * at its next parse or links update. A preview shows a warning, and the
+	 * page shows an inline error that only editors see: the parser output
+	 * hides it, and onOutputPageParserOutput() shows it again for them. The
+	 * error is also kept out of the text that other consumers read from the
+	 * page HTML: `error` and `noprint` keep it out of TextExtracts, `noprint`
+	 * out of ChatbotRagContent, and `navigation-not-searchable` out of the
+	 * text that CirrusSearch indexes and shows in search snippets.
+	 *
+	 * @param Parser $parser
+	 * @param string $value The value the page gives, normalized
+	 * @return array Parser function result: the error, as HTML
+	 */
+	private static function reportInvalidContentArea( Parser $parser, string $value ): array {
+		$output = $parser->getOutput();
+		$parser->addTrackingCategory( self::INVALID_CATEGORY );
+
+		/** @var ValidContentAreaListLink $listLink */
+		$listLink = MediaWikiServices::getInstance()->getService( 'ArticleContentArea.ValidContentAreaListLink' );
+		$url = $listLink->getUrl();
+		$categoryText = $listLink->getCategoryText();
+		// The message parameters are wikitext; the value is shown, never read as markup
+		if ( $url !== null && $categoryText !== null ) {
+			$key = 'articlecontentarea-invalid';
+			$params = [ wfEscapeWikiText( $value ), $url, wfEscapeWikiText( $categoryText ) ];
+		} else {
+			$key = 'articlecontentarea-invalid-nolink';
+			$params = [ wfEscapeWikiText( $value ) ];
+		}
+
+		$output->addWarningMsg( $key, ...$params );
+		$output->addModuleStyles( [ self::ERROR_STYLES ] );
+
+		$html = Html::rawElement(
+			'span',
+			[ 'class' => 'error ext-articlecontentarea-error noprint navigation-not-searchable' ],
+			$parser->msg( $key, ...$params )->parse()
+		);
+		return [ $html, 'isHTML' => true, 'noparse' => true ];
 	}
 
 	/**
