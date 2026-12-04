@@ -15,7 +15,11 @@ class Hooks implements
 	\MediaWiki\Hook\OutputPageParserOutputHook
 {
 
-	/** Hides the error shown where a page gives an invalid content area */
+	/**
+	 * Hides the error shown where a page gives an invalid content area. The
+	 * error is hidden inline as well, so this is not what keeps it from
+	 * readers; it marks the parser output as holding one.
+	 */
 	public const ERROR_STYLES = 'ext.articleContentArea.error';
 
 	/** Shows that error again, to editors */
@@ -91,7 +95,14 @@ class Hooks implements
 	 * invalid later (a content area renamed or removed on the list) is listed
 	 * at its next parse or links update. A preview shows a warning, and the
 	 * page shows an inline error that only editors see: the parser output
-	 * hides it, and onOutputPageParserOutput() shows it again for them. The
+	 * hides it, and onOutputPageParserOutput() shows it again for them.
+	 *
+	 * The error is hidden by an inline style, not only by a style module: the
+	 * HTML is cached, and a cached page outlives the module where the module
+	 * does not load, such as after this code is rolled back. The editors'
+	 * module overrides it with `!important`.
+	 *
+	 * The
 	 * error is also kept out of the text that other consumers read from the
 	 * page HTML: `error` and `noprint` keep it out of TextExtracts, `noprint`
 	 * out of ChatbotRagContent, and `navigation-not-searchable` out of the
@@ -103,6 +114,9 @@ class Hooks implements
 	 */
 	private static function reportInvalidContentArea( Parser $parser, string $value ): array {
 		$output = $parser->getOutput();
+		// Strip markers (from <nowiki>, a tag or a template) would show as
+		// UNIQ…QINU once escaped, and they are not part of what an editor wrote
+		$value = $parser->killMarkers( $value );
 		$parser->addTrackingCategory( self::INVALID_CATEGORY );
 
 		/** @var ValidContentAreaListLink $listLink */
@@ -123,7 +137,10 @@ class Hooks implements
 
 		$html = Html::rawElement(
 			'span',
-			[ 'class' => 'error ext-articlecontentarea-error noprint navigation-not-searchable' ],
+			[
+				'class' => 'error ext-articlecontentarea-error noprint navigation-not-searchable',
+				'style' => 'display: none;',
+			],
 			$parser->msg( $key, ...$params )->parse()
 		);
 		return [ $html, 'isHTML' => true, 'noparse' => true ];

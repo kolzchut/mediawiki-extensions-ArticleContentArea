@@ -1,8 +1,8 @@
 /*
- * Added only for editors (Hooks::onOutputPageParserOutput). The selector is
- * more specific than the one that hides the error, so it wins whatever order
- * the two style modules load in.
+ * Added only for editors (Hooks::onOutputPageParserOutput). The error is
+ * hidden by an inline style, which only !important overrides.
  */
 body .ext-articlecontentarea-error {
-	display: inline;
+	/* stylelint-disable-next-line declaration-no-important */
+	display: inline !important;
 }

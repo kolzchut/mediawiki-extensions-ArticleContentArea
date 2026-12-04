@@ -13,6 +13,7 @@ use MediaWiki\Tests\Unit\Permissions\MockAuthorityTrait;
 use MediaWiki\Title\Title;
 use MediaWiki\WikiMap\WikiMap;
 use MediaWikiIntegrationTestCase;
+use Parser;
 use ParserOptions;
 use Psr\Log\NullLogger;
 use Wikimedia\Rdbms\DBConnectionError;
@@ -326,13 +327,31 @@ class ParserFunctionTest extends MediaWikiIntegrationTestCase {
 		// The error is a span that the consumers of page text leave out
 		$html = $output->getRawText();
 		$this->assertStringContainsString(
-			'<span class="error ext-articlecontentarea-error noprint navigation-not-searchable">',
+			'<span class="error ext-articlecontentarea-error noprint navigation-not-searchable" ' .
+				'style="display: none;">',
 			$html
 		);
 		$this->assertStringContainsString( self::INVALID, $html );
 		$this->assertStringContainsString( 'href="' . htmlspecialchars( $listUrl ) . '"', $html );
 		$this->assertStringNotContainsString( '<b>', $html );
 		$this->assertStringNotContainsString( 'Not_a_link', $html );
+	}
+
+	/**
+	 * Strip markers in the value are not shown as UNIQ…QINU
+	 */
+	public function testStripMarkersInAnInvalidValueAreNotShown(): void {
+		$this->setUpWiki( null );
+
+		$output = $this->parseContentArea( '<nowiki>q</nowiki> Bad<ref>x</ref>' );
+
+		$this->assertReported( $output, true );
+		foreach ( [ $output->getWarnings()[0], $output->getRawText() ] as $text ) {
+			$this->assertStringNotContainsString( 'UNIQ', $text );
+			$this->assertStringNotContainsString( 'QINU', $text );
+			$this->assertStringNotContainsString( Parser::MARKER_PREFIX, $text );
+			$this->assertStringContainsString( 'Bad', $text );
+		}
 	}
 
 	/**
