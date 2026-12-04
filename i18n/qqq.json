@@ -4,5 +4,9 @@
 	},
 	"articlecontentarea": "Name",
 	"articlecontentarea-desc": "{{desc|name=ArticleContentArea|url=https://github.com/kolzchut/mediawiki-extensions-ArticleContentArea}}",
-	"articlecontentarea-field-label": "Field label for other extensions that want to filter by content area"
+	"articlecontentarea-field-label": "Field label for other extensions that want to filter by content area",
+	"articlecontentarea-invalid-category": "Name of the tracking category of pages whose <code><nowiki>{{#articlecontentarea:}}</nowiki></code> value is not one of the valid content areas.",
+	"articlecontentarea-invalid-category-desc": "Description of the tracking category {{msg-mw|articlecontentarea-invalid-category}} on [[Special:TrackingCategories]].",
+	"articlecontentarea-invalid": "Shown to editors, as a preview warning and as an inline error on the page, where <code><nowiki>{{#articlecontentarea:}}</nowiki></code> gets a value that is not a valid content area. \"unknown\" is the stored value and is not translated.\n\nParameters:\n* $1 - the value the page gives\n* $2 - URL of the category that lists the valid content areas, which may be on another wiki\n* $3 - name of that category, without the namespace\n\nSee also:\n* {{msg-mw|articlecontentarea-invalid-nolink}}",
+	"articlecontentarea-invalid-nolink": "Like {{msg-mw|articlecontentarea-invalid}}, where there is no list to link to.\n\nParameters:\n* $1 - the value the page gives"
 }
