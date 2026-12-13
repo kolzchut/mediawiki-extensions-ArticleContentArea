@@ -1,0 +1,9 @@
+{
+	"@metadata": {
+		"authors": []
+	},
+	"articlecontentarea-invalid-category": "Страницы с недопустимой областью содержимого",
+	"articlecontentarea-invalid-category-desc": "Страница передаёт <code><nowiki>{{#articlecontentarea:}}</nowiki></code> область содержимого, которой нет в списке допустимых, поэтому её область содержимого сохраняется как «unknown».",
+	"articlecontentarea-invalid": "«$1» — недопустимая область содержимого, поэтому область содержимого страницы сохраняется как «unknown». Допустимые области содержимого — это страницы [$2 в категории «$3»].",
+	"articlecontentarea-invalid-nolink": "«$1» — недопустимая область содержимого, поэтому область содержимого страницы сохраняется как «unknown»."
+}

@@ -4,5 +4,9 @@
 	},
 	"articlecontentarea": "Kol-Zchut Article Content Area Decleration",
 	"articlecontentarea-desc": "Parser tag used to declare the article's content area",
-	"articlecontentarea-field-label": "Content Area"
+	"articlecontentarea-field-label": "Content Area",
+	"articlecontentarea-invalid-category": "Pages with an invalid content area",
+	"articlecontentarea-invalid-category-desc": "The page gives <code><nowiki>{{#articlecontentarea:}}</nowiki></code> a content area that is not on the list of valid content areas, so its content area is stored as \"unknown\".",
+	"articlecontentarea-invalid": "\"$1\" is not a valid content area, so the page's content area is stored as \"unknown\". The valid content areas are the pages [$2 in the category \"$3\"].",
+	"articlecontentarea-invalid-nolink": "\"$1\" is not a valid content area, so the page's content area is stored as \"unknown\"."
 }

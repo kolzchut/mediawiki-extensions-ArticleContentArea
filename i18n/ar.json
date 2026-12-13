@@ -1,5 +1,9 @@
 {
 	"@metadata": {
 		"authors": []
-	}
+	},
+	"articlecontentarea-invalid-category": "صفحات ذات مجال محتوى غير صالح",
+	"articlecontentarea-invalid-category-desc": "تُعطي الصفحة <code><nowiki>{{#articlecontentarea:}}</nowiki></code> مجال محتوى غير موجود في قائمة مجالات المحتوى الصالحة، لذلك يُحفظ مجال محتواها كـ\"unknown\".",
+	"articlecontentarea-invalid": "\"$1\" ليس مجال محتوى صالحًا، لذلك يُحفظ مجال محتوى الصفحة كـ\"unknown\". مجالات المحتوى الصالحة هي الصفحات [$2 في التصنيف \"$3\"].",
+	"articlecontentarea-invalid-nolink": "\"$1\" ليس مجال محتوى صالحًا، لذلك يُحفظ مجال محتوى الصفحة كـ\"unknown\"."
 }

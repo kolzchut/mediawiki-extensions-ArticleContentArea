@@ -4,5 +4,9 @@
 	},
 	"articlecontentarea": "Kol-Zchut Article Content Area Decleration",
 	"articlecontentarea-desc": "Parser tag used to declare the article's content area",
-	"articlecontentarea-field-label": "תחום תוכן"
+	"articlecontentarea-field-label": "תחום תוכן",
+	"articlecontentarea-invalid-category": "דפים עם תחום תוכן לא תקין",
+	"articlecontentarea-invalid-category-desc": "הדף נותן ל־<code><nowiki>{{#articlecontentarea:}}</nowiki></code> תחום תוכן שאינו ברשימת תחומי התוכן התקינים, ולכן תחום התוכן שלו נשמר כ־\"unknown\".",
+	"articlecontentarea-invalid": "\"$1\" אינו תחום תוכן תקין, ולכן תחום התוכן של הדף נשמר כ־\"unknown\". תחומי התוכן התקינים הם הדפים [$2 בקטגוריה \"$3\"].",
+	"articlecontentarea-invalid-nolink": "\"$1\" אינו תחום תוכן תקין, ולכן תחום התוכן של הדף נשמר כ־\"unknown\"."
 }

@@ -1,0 +1,8 @@
+/*
+ * Added only for editors (Hooks::onOutputPageParserOutput). The error is
+ * hidden by an inline style, which only !important overrides.
+ */
+body .ext-articlecontentarea-error {
+	/* stylelint-disable-next-line declaration-no-important */
+	display: inline !important;
+}
